@@ -27,6 +27,36 @@ namespace EasyDbc.Test
             });
         }
 
+        [TestCase(0)]
+        [TestCase(12)]
+        public void DbcRoundTripKeepsNestedMultiplexorAndRanges(int group)
+        {
+            var dbc = Parser.Parse($@"
+BO_ 100 Example: 8 ECU
+ SG_ Root M : 0|4@1+ (1,0) [0|15] """" ECU
+ SG_ Nested m{group}M : 8|4@1+ (1,0) [0|15] """" ECU
+ SG_ Value m0 : 16|8@1+ (1,0) [0|255] """" ECU
+
+SG_MUL_VAL_ 100 Nested Root {group}-{group};
+SG_MUL_VAL_ 100 Value Nested 0-0, 2-3;");
+            using var writer = new StringWriter();
+            DbcGenerator.WriteToWriter(dbc, writer);
+
+            var signals = Parser.Parse(writer.ToString()).Messages.Single().Signals.ToDictionary(s => s.Name);
+            var parent = signals["Nested"].MultiplexRanges.Single();
+            var child = signals["Value"].MultiplexRanges.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(signals["Root"].Multiplexing, Is.EqualTo("M"));
+                Assert.That(signals["Nested"].Multiplexing, Is.EqualTo($"m{group}M"));
+                Assert.That(signals["Value"].Multiplexing, Is.EqualTo("m0"));
+                Assert.That(parent.MultiplexorSignalName, Is.EqualTo("Root"));
+                Assert.That(parent.Ranges, Is.EqualTo(new[] { new MultiplexRange(group, group) }));
+                Assert.That(child.MultiplexorSignalName, Is.EqualTo("Nested"));
+                Assert.That(child.Ranges, Is.EqualTo(new[] { new MultiplexRange(0, 0), new MultiplexRange(2, 3) }));
+            });
+        }
+
         [Test]
         public void SignalGroupsAreParsed()
         {

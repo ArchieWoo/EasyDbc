@@ -409,7 +409,9 @@ namespace EasyDbc.Generators
                             multiplexorIndicator = " M";
                             break;
                         case MultiplexingRole.Multiplexed:
-                            multiplexorIndicator = $" m{multiplexingInfo.Group}";
+                            // A branch can also select its own child signals (e.g. m0M).
+                            var suffix = signal.Multiplexing.EndsWith("M", StringComparison.Ordinal) ? "M" : string.Empty;
+                            multiplexorIndicator = $" m{multiplexingInfo.Group}{suffix}";
                             break;
                         default:
                             multiplexorIndicator = "";
